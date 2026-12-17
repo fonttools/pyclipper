@@ -50,13 +50,20 @@ jobs:
         build: ["*"]
         skip: ["pp*"]
         include:
-          # the manylinux2014 image also contains pypy3.9, and CPython 3.10-3.14
+          # the manylinux2014 image contains CPython 3.10-3.14
           - os: ubuntu-latest
             arch: auto64
             type: manylinux2014
-            build: "pp311-manylinux* cp310-manylinux* cp311-manylinux* cp312-manylinux* cp313-manylinux* cp314-manylinux*"
+            build: "cp310-manylinux* cp311-manylinux* cp312-manylinux* cp313-manylinux* cp314-manylinux*"
             CIBW_MANYLINUX_X86_64_IMAGE: manylinux2014
             CIBW_MANYLINUX_I686_IMAGE: manylinux2014
+
+          # the manylinux2014 image does not provide the current pypy3.11,
+          # so build it on cibuildwheel's default manylinux image
+          - os: ubuntu-latest
+            arch: auto64
+            type: pypy
+            build: "pp311-manylinux*"
 
           - os: macos-latest
             arch: universal2
