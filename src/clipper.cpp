@@ -1301,30 +1301,27 @@ IntRect ClipperBase::GetBounds()
     result.left = result.top = result.right = result.bottom = 0;
     return result;
   }
-  result.left = lm->LeftBound->Bot.X;
-  result.top = lm->LeftBound->Bot.Y;
-  result.right = lm->LeftBound->Bot.X;
-  result.bottom = lm->LeftBound->Bot.Y;
+  //an open path can leave either bound of a local minimum empty, so neither
+  //LeftBound nor RightBound may be assumed to exist (but one of them does)
+  TEdge* first = lm->LeftBound ? lm->LeftBound : lm->RightBound;
+  result.left = first->Bot.X;
+  result.top = first->Bot.Y;
+  result.right = first->Bot.X;
+  result.bottom = first->Bot.Y;
   while (lm != m_MinimaList.end())
   {
-    //todo - needs fixing for open paths
-    result.bottom = std::max(result.bottom, lm->LeftBound->Bot.Y);
-    TEdge* e = lm->LeftBound;
-    for (;;) {
-      TEdge* bottomE = e;
-      while (e->NextInLML)
+    result.bottom = std::max(result.bottom, lm->Y);
+    TEdge* bounds[2] = { lm->LeftBound, lm->RightBound };
+    for (int i = 0; i < 2; ++i)
+    {
+      //take both ends of every edge: the Top.X and Bot.X of a horizontal edge
+      //do not always follow the direction of the bound
+      for (TEdge* e = bounds[i]; e; e = e->NextInLML)
       {
-        if (e->Bot.X < result.left) result.left = e->Bot.X;
-        if (e->Bot.X > result.right) result.right = e->Bot.X;
-        e = e->NextInLML;
+        result.left = std::min(result.left, std::min(e->Bot.X, e->Top.X));
+        result.right = std::max(result.right, std::max(e->Bot.X, e->Top.X));
+        result.top = std::min(result.top, e->Top.Y);
       }
-      result.left = std::min(result.left, e->Bot.X);
-      result.right = std::max(result.right, e->Bot.X);
-      result.left = std::min(result.left, e->Top.X);
-      result.right = std::max(result.right, e->Top.X);
-      result.top = std::min(result.top, e->Top.Y);
-      if (bottomE == lm->LeftBound) e = lm->RightBound;
-      else break;
     }
     ++lm;
   }

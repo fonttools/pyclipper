@@ -232,6 +232,16 @@ class TestPyclipperExecute(TestCase):
         self.assertEqual(bounds.top, 130)
         self.assertEqual(bounds.bottom, 210)
 
+    def test_get_bounds_open_paths(self):
+        for path, bounds in (
+                ([[0, 0], [100, 50]], (0, 0, 100, 50)),
+                ([[0, 0], [100, 0]], (0, 0, 100, 0)),
+                ([[-1, 1], [1, 1], [0, 0], [2, 2]], (-1, 0, 2, 2)),
+        ):
+            pc = pyclipper.Pyclipper()
+            pc.AddPath(path, pyclipper.PT_SUBJECT, False)
+            self.assertEqual(tuple(pc.GetBounds()), bounds)
+
     def test_execute(self):
         solution = self.pc.Execute(*self.default_args)
         self.assertEqual(len(solution), 2)
