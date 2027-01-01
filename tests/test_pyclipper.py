@@ -232,6 +232,16 @@ class TestPyclipperExecute(TestCase):
         self.assertEqual(bounds.top, 130)
         self.assertEqual(bounds.bottom, 210)
 
+    def test_get_bounds_open_paths(self):
+        for path, bounds in (
+                ([[0, 0], [100, 50]], (0, 0, 100, 50)),
+                ([[0, 0], [100, 0]], (0, 0, 100, 0)),
+                ([[-1, 1], [1, 1], [0, 0], [2, 2]], (-1, 0, 2, 2)),
+        ):
+            pc = pyclipper.Pyclipper()
+            pc.AddPath(path, pyclipper.PT_SUBJECT, False)
+            self.assertEqual(tuple(pc.GetBounds()), bounds)
+
     def test_execute(self):
         solution = self.pc.Execute(*self.default_args)
         self.assertEqual(len(solution), 2)
@@ -279,6 +289,49 @@ class TestPyclipperExecute(TestCase):
 
         for child in node.Childs:
             self.check_pypolynode(child)
+
+
+class TestClipperErrors(TestCase):
+    """ An error raised by the C++ library must reach Python as ClipperException,
+    not end the process.
+    """
+    OUT_OF_RANGE = [[0, 0], [2 ** 62, 0], [0, 10]]
+
+    def setUp(self):
+        self.pc = pyclipper.Pyclipper()
+
+    def assertClipperError(self, message, func, *args):
+        with self.assertRaises(pyclipper.ClipperException) as caught:
+            func(*args)
+        self.assertIn(message, str(caught.exception))
+
+    def test_open_subject_needs_execute2(self):
+        self.pc.AddPath(PATH_SIGMA, pyclipper.PT_SUBJECT, False)
+        self.pc.AddPath(PATH_CLIP_1, pyclipper.PT_CLIP, True)
+        self.assertClipperError('PolyTree', self.pc.Execute, pyclipper.CT_INTERSECTION)
+        # the object stays usable
+        self.assertGreater(len(self.pc.Execute2(pyclipper.CT_INTERSECTION).Childs), 0)
+
+    def test_open_clip_path(self):
+        self.assertClipperError('Open paths must be subject',
+                                self.pc.AddPath, PATH_SUBJ_1, pyclipper.PT_CLIP, False)
+
+    def test_coordinate_out_of_range(self):
+        bad = self.OUT_OF_RANGE
+        message = 'outside allowed range'
+        self.assertClipperError(message, self.pc.AddPath, bad, pyclipper.PT_SUBJECT)
+        self.assertClipperError(message, self.pc.AddPaths, [bad], pyclipper.PT_SUBJECT)
+        self.assertClipperError(message, pyclipper.SimplifyPolygon, bad)
+        self.assertClipperError(message, pyclipper.SimplifyPolygons, [bad])
+        self.assertClipperError(message, pyclipper.MinkowskiSum, PATTERN, bad, True)
+        self.assertClipperError(message, pyclipper.MinkowskiSum2, PATTERN, [bad], True)
+        self.assertClipperError(message, pyclipper.MinkowskiDiff, PATTERN, bad)
+
+    def test_offset_coordinate_out_of_range(self):
+        pco = pyclipper.PyclipperOffset()
+        pco.AddPath(self.OUT_OF_RANGE, pyclipper.JT_MITER, pyclipper.ET_CLOSEDPOLYGON)
+        self.assertClipperError('outside allowed range', pco.Execute, 1.0)
+        self.assertClipperError('outside allowed range', pco.Execute2, 1.0)
 
 
 class TestPyclipperOffset(TestCase):
